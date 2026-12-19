@@ -47,7 +47,8 @@ apps, clicks, types, manages windows and tabs, reads and drafts messages and ema
    `Documents\jarvis2027`.
 2. Double-click **`install.bat`**. It creates the Python environment (`.venv`), installs the packages, copies
    `.env.example` to **`.env`** and creates the desktop shortcut.
-3. Open **`.env`** with Notepad and paste your Gemini key (next section).
+3. The Gemini key: on first start, right after the language choice, Jarvis asks for it on screen and saves it in `.env`
+   by itself (or paste it into `.env` yourself, see the next section).
 4. Start **J.A.R.V.I.S.** from the desktop icon (or `start.bat`). The HUD opens.
 5. **Pick the language**: at every start you get «ITALIANO / ENGLISH» (click, or press **I** / **E**). The intro,
    diagnostics, HUD, greeting and Jarvis's voice follow your choice. In English mode just talk naturally: Gemini Live

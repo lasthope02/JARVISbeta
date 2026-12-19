@@ -756,6 +756,65 @@ def _authorized(request: Request) -> bool:
     return not config.ACCESS_TOKEN or request.query_params.get("token") == config.ACCESS_TOKEN
 
 
+# ---------------------------------------------------------------- primo avvio: chiave Gemini
+KEY_RE = re.compile(r"[A-Za-z0-9_\-\.]{20,200}")
+
+
+def _write_env_key(name: str, value: str):
+    """Scrive (o sostituisce) NOME=valore nel file .env, creandolo da .env.example se manca. Mai nei log."""
+    env_path, example = config.BASE / ".env", config.BASE / ".env.example"
+    text = env_path.read_text("utf-8") if env_path.exists() else (example.read_text("utf-8") if example.exists() else "")
+    line = f"{name}={value}"
+    if re.search(rf"(?m)^\s*{name}\s*=.*$", text):
+        text = re.sub(rf"(?m)^\s*{name}\s*=.*$", lambda _m: line, text, count=1)
+    else:
+        text = text.rstrip("\n") + f"\n{line}\n"
+    tmp = env_path.with_suffix(".tmp")
+    tmp.write_text(text, "utf-8")
+    os.replace(tmp, env_path)
+
+
+@app.get("/api/setup")
+async def setup_status(request: Request):
+    if not _authorized(request):
+        return JSONResponse({"error": "non autorizzato"}, status_code=401)
+    return {"gemini": bool(config.env("GEMINI_API_KEY"))}
+
+
+@app.post("/api/setup_key")
+async def setup_key(request: Request):
+    """La chiave incollata nella schermata di primo avvio: la provo con Google e la salvo in .env."""
+    if not _authorized(request):
+        return JSONResponse({"error": "non autorizzato"}, status_code=401)
+    # solo dall'HUD di Jarvis: niente richieste da altri siti aperti nel browser
+    origin = request.headers.get("origin", "")
+    if (origin and not re.match(r"https?://(127\.0\.0\.1|localhost)(:\d+)?$", origin)) or \
+            "application/json" not in request.headers.get("content-type", ""):
+        return JSONResponse({"error": "origine non consentita"}, status_code=403)
+    key = str((await request.json()).get("key", "")).strip().strip('"').strip("'")
+    if not KEY_RE.fullmatch(key):
+        return {"ok": False, "reason": "format"}
+    checked = True
+    try:
+        async with httpx.AsyncClient(timeout=8) as c:
+            r = await c.get("https://generativelanguage.googleapis.com/v1beta/models", params={"pageSize": 1},
+                            headers={"x-goog-api-key": key})
+        if r.status_code in (400, 401, 403):
+            return {"ok": False, "reason": "invalid"}
+    except Exception:  # noqa: BLE001
+        checked = False                       # niente internet adesso: la salvo comunque, si vedrà all'uso
+    await asyncio.to_thread(_write_env_key, "GEMINI_API_KEY", key)
+    os.environ["GEMINI_API_KEY"] = key
+    if config.LLM_CHAIN and "gemini" not in config.LLM_CHAIN and config.AUTO_FALLBACK:
+        config.LLM_CHAIN.append("gemini")
+    try:
+        brain._init_backends()
+    except Exception:  # noqa: BLE001
+        pass
+    log.info("Chiave Gemini salvata in .env dalla schermata di primo avvio (verificata: %s)", checked)
+    return {"ok": True, "checked": checked, "live": live_usable()}
+
+
 @app.get("/api/selftest")
 async def selftest(request: Request):
     if not _authorized(request):

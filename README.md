@@ -46,7 +46,8 @@ L'elenco completo dei comandi è in **[COMANDI.md](COMANDI.md)** (in inglese: [C
    `Documenti\jarvis2027`.
 2. Fai doppio clic su **`install.bat`**: crea l'ambiente Python (`.venv`), installa i pacchetti, copia
    `.env.example` in **`.env`** e crea l'icona sul desktop.
-3. Apri il file **`.env`** con il Blocco note e incolla la tua chiave Gemini (sezione successiva).
+3. La chiave Gemini: al primo avvio, dopo la scelta della lingua, Jarvis te la chiede in una schermata e la salva da solo
+   in `.env` (oppure incollala tu nel file `.env`, vedi la sezione successiva).
 4. Avvia **J.A.R.V.I.S.** dall'icona sul desktop (oppure con `start.bat`): si apre l'HUD.
 5. **Scegli la lingua**: a ogni avvio compare «ITALIANO / ENGLISH» (clic, oppure tasto **I** / **E**). L'intro, la
    diagnostica, l'HUD, il saluto e la voce di Jarvis seguono la lingua scelta.

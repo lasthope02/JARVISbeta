@@ -195,6 +195,18 @@ footer{display:flex;gap:10px;align-items:center;max-width:980px;width:100%;margi
 #bootStart{display:none}
 #langPick{position:relative;display:flex;flex-direction:column;align-items:center;gap:2.2vh;animation:fadein .5s both}
 #boot.running #langPick{display:none}
+#keyPick{display:none;position:relative;flex-direction:column;align-items:center;gap:1.8vh;max-width:760px;text-align:center;animation:fadein .5s both}
+#keyPick.on{display:flex}
+#keyPick .lp-title{font:800 clamp(26px,3vw,48px) Orbitron;letter-spacing:.35em;color:#fff;text-shadow:0 0 18px rgba(var(--accent-rgb),.9)}
+#keyPick .kp-h{font:600 clamp(14px,1.1vw,20px) Orbitron;letter-spacing:.25em;color:rgba(var(--accent-rgb),.95)}
+#keyPick .kp-p{font:400 15px/1.6 Inter,system-ui,sans-serif;color:#cfe9f5;opacity:.9}
+#keyPick .kp-p a{color:#7fe6ff}
+#keyPick .kp-row{display:flex;gap:12px;width:100%;justify-content:center}
+#keyPick input{flex:1;max-width:520px;padding:14px 16px;font:500 15px ui-monospace,Consolas,monospace;color:#e9fbff;background:rgba(0,20,30,.7);
+  border:1px solid rgba(var(--accent-rgb),.6);border-radius:8px;outline:none}
+#keyPick .btn.ghost{opacity:.7}
+#keyPick .kp-msg{min-height:1.4em;font:500 14px Inter,system-ui,sans-serif;color:#ffd27f}
+#keyPick .kp-msg.ok{color:#5dffb1}
 #langPick .lp-title{font:800 clamp(30px,4vw,64px) Orbitron;letter-spacing:.35em;color:#fff;text-shadow:0 0 18px rgba(var(--accent-rgb),.9)}
 #langPick .lp-sub{font:500 clamp(11px,.85vw,15px) Orbitron;letter-spacing:.4em;color:rgba(var(--accent-rgb),.8)}
 #langPick .lp-row{display:flex;gap:2.4vw;margin-top:2vh}
@@ -580,6 +592,15 @@ body.standby .micbig::before,body.standby .micbig::after{animation-duration:4.5s
   <div id="post"></div>
   <div id="introHint">CLIC O ESC PER SALTARE</div>
   <button class="btn" id="bootStart">▶ INIZIALIZZA J.A.R.V.I.S.</button>
+  <div id="keyPick">
+    <div class="lp-title">J.A.R.V.I.S.</div>
+    <div class="kp-h" id="kpH"></div>
+    <div class="kp-p" id="kpP"></div>
+    <div class="kp-row"><input id="kpIn" type="password" autocomplete="off" spellcheck="false">
+      <button class="btn" id="kpEye" type="button">👁</button></div>
+    <div class="kp-row"><button class="btn" id="kpSave"></button><button class="btn ghost" id="kpSkip"></button></div>
+    <div class="kp-msg" id="kpMsg"></div>
+  </div>
   <div id="langPick">
     <div class="lp-title">J.A.R.V.I.S.</div>
     <div class="lp-sub">SELEZIONA LA LINGUA · SELECT LANGUAGE</div>
@@ -1163,7 +1184,7 @@ const THEMES=[["Arc Reactor","#00e5ff"],["Mark III","#ff3b3b"],["Oro","#ffc531"]
 const HUMOR_TXT=["Nessuno","Leggero","Frequente","A raffica"];
 let S=null,OPT=null,ENGINE="browser",TTSI={},saveTimer=null,pending={};
 const TOKEN=new URLSearchParams(location.search).get("token");
-const api=(path,body)=>fetch(path+(TOKEN?"?token="+encodeURIComponent(TOKEN):""),
+const api=(path,body)=>fetch(path+(TOKEN?(path.includes("?")?"&":"?")+"token="+encodeURIComponent(TOKEN):""),
   body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}).then(r=>r.json());
 const getK=k=>k.split(".").reduce((o,p)=>o&&o[p],S);
 function hexRgb(h){const n=parseInt(h.slice(1),16);return[(n>>16)&255,(n>>8)&255,n&255]}
@@ -1628,6 +1649,43 @@ function pickLang(){
   });
 }
 
+/* ---------------- primo avvio: chiave Gemini (dopo la lingua, solo se manca) ---------------- */
+async function askKey(){
+  let st=null;try{st=await api("/api/setup")}catch(_){}
+  if(!st||st.gemini)return;
+  const E=LANG==="en",box=$("keyPick");
+  $("kpH").textContent=E?"GEMINI API KEY":"CHIAVE API DI GEMINI";
+  $("kpP").innerHTML=E?'Jarvis needs a free <b>Gemini API key</b> for the real-time voice. Create one at '+
+    '<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> '+
+    '(«Create API key»), then paste it here. It is saved only on this PC, in the <code>.env</code> file.'
+   :'Per la voce in tempo reale a Jarvis serve una <b>chiave API di Gemini</b> (gratis). Creala su '+
+    '<a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> '+
+    '(«Create API key») e incollala qui. Viene salvata solo su questo PC, nel file <code>.env</code>.';
+  $("kpIn").placeholder=E?"Paste your key here":"Incolla qui la chiave";
+  $("kpSave").textContent=E?"SAVE":"SALVA";$("kpSkip").textContent=E?"SKIP FOR NOW":"SALTA PER ORA";
+  $("kpMsg").textContent="";$("kpMsg").className="kp-msg";
+  $("boot").classList.remove("running");box.classList.add("on");setTimeout(()=>$("kpIn").focus(),50);
+  await new Promise(res=>{
+    const msg=(t,ok)=>{$("kpMsg").textContent=t;$("kpMsg").className="kp-msg"+(ok?" ok":"")};
+    $("kpEye").onclick=()=>{const i=$("kpIn");i.type=i.type==="password"?"text":"password"};
+    $("kpSkip").onclick=()=>{box.classList.remove("on");res()};
+    const save=async()=>{
+      const k=$("kpIn").value.trim();if(!k){msg(E?"Paste the key first.":"Prima incolla la chiave.");return}
+      msg(E?"Checking with Google…":"Verifico con Google…");$("kpSave").disabled=true;
+      let r=null;try{r=await api("/api/setup_key",{key:k})}catch(_){}
+      $("kpSave").disabled=false;
+      if(r&&r.ok){$("kpIn").value="";msg(r.checked?(E?"Key saved and working.":"Chiave salvata e funzionante."):
+        (E?"Key saved (couldn't verify it now: no internet?).":"Chiave salvata (non ho potuto verificarla: internet assente?)."),true);
+        if(window.__info)window.__info.live=!!r.live;
+        setTimeout(()=>{box.classList.remove("on");res()},900);return}
+      msg(r&&r.reason==="format"?(E?"That doesn't look like an API key: copy it again.":"Non sembra una chiave API: ricopiala.")
+        :r&&r.reason==="invalid"?(E?"Google rejected this key: check it or create a new one.":"Google ha rifiutato la chiave: controllala o creane una nuova.")
+        :(E?"Couldn't save it, try again.":"Non sono riuscito a salvarla, riprova."));
+    };
+    $("kpSave").onclick=save;$("kpIn").onkeydown=e=>{if(e.key==="Enter")save()};
+  });
+}
+
 /* ---------------- avvio ---------------- */
 async function boot(chosen){
   if(window.__booting)return;window.__booting=true;
@@ -1636,6 +1694,7 @@ async function boot(chosen){
     $("langPick").style.display="none"}
   else if(!hotLang)await pickLang();                // a ogni avvio: prima di tutto la lingua
   applyLang();sendLang();
+  if(!hotLang)await askKey();                      // primo avvio: se manca la chiave Gemini la chiedo qui
   ensureAudio();
   const info=window.__info||{};
   for(let i=0;i<30&&!window.__info;i++)await new Promise(r=>setTimeout(r,100));  // aspetto i dati del server
