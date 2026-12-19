@@ -106,9 +106,10 @@ function drawLightning(ctx, L, now, scale) {
 }
 
 /* ================================================================ INTRO */
-FX.intro = function ({ ctx = null, mode = "completa", checks = [], title = "J.A.R.V.I.S.", subtitle = "" } = {}) {
+FX.intro = function ({ ctx = null, mode = "completa", checks = [], title = "J.A.R.V.I.S.", subtitle = "", lang = "it" } = {}) {
   if (FX.reduced) mode = "nessuna";   // prefers-reduced-motion: niente intro animata
-  if (mode === "horror" && FX.horrorIntro) return FX.horrorIntro({ ctx, title: "J.A.R.V.I.S", subtitle });
+  FX.lang = lang;
+  if (mode === "horror" && FX.horrorIntro) return FX.horrorIntro({ ctx, title: "J.A.R.V.I.S", subtitle, lang });
   if (mode === "hud" && FX.holoIntro) return FX.holoIntro({ ctx, checks, title, subtitle });
   if (mode === "mecha" && FX.mechaIntro) return FX.mechaIntro({ ctx, checks, title, subtitle });
   return new Promise(resolve => {

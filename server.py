@@ -415,13 +415,18 @@ def greeting() -> str:
     text = ""
     if brain.ready:
         out = brain.quick(
-            f"Sei J.A.R.V.I.S., l'IA di Iron Man, appena accesa. Scrivi UNA sola frase di benvenuto in italiano per l'utente "
+            f"Sei J.A.R.V.I.S., l'IA di Iron Man, appena accesa. Scrivi UNA sola frase di benvenuto "
+            f"{'in inglese (English)' if settings.en() else 'in italiano'} per l'utente "
             f"(chiamalo «{t}»), massimo 22 parole: sicura, elegante, con un tocco d'ironia brillante, mai banale e mai uguale alle "
             f"precedenti. Contesto: sono le {now:%H:%M} di {wd}. Niente emoji, niente virgolette. Frasi già usate da evitare: "
             + " / ".join(used[-8:]), max_tokens=70, timeout=3.5)
         out = out.strip().strip('"«»').split("\n")[0]
         if 15 < len(out) < 220 and out not in used:
             text = out
+    if not text and settings.en():
+        sal = "Good morning" if 5 <= h < 13 else "Good afternoon" if 13 <= h < 18 else "Good evening"
+        text = random.choice([f"{sal}, {t}. All systems online.", f"{sal}, {t}. At your service.",
+                              f"Systems online, {t}. Shall we begin?", f"{sal}, {t}. I trust you slept better than my circuits."])
     if not text:
         pool = [x for x in _greet_templates(t, h, wd) if x not in used] or _greet_templates(t, h, wd)
         text = random.choice(pool)
@@ -759,13 +764,16 @@ async def selftest(request: Request):
     ok = sum(c["status"] == "ok" for c in checks)
     bad = [c["name"].lower() for c in checks if c["status"] == "bad"]
     # frase brevissima e "tech": la lista completa è già a schermo
+    en = request.query_params.get("lang") == "en" or settings.en()
     if not bad:
-        speech = random.choice(["Sistemi online.", "Tutti i sistemi operativi.", "Diagnostica completa. Pronto.",
+        speech = random.choice(["Systems online.", "All systems operational.", "Diagnostics complete. Ready.",
+                                "Core active. All systems nominal.", "Boot sequence complete. Online."] if en else
+                               ["Sistemi online.", "Tutti i sistemi operativi.", "Diagnostica completa. Pronto.",
                                 "Nucleo attivo. Sistemi al massimo.", "Avvio completato. Operativo."])
     elif len(bad) == 1:
-        speech = f"Sistemi online. Anomalia: {bad[0]}."
+        speech = f"Systems online. Anomaly: {bad[0]}." if en else f"Sistemi online. Anomalia: {bad[0]}."
     else:
-        speech = f"Sistemi online. {len(bad)} anomalie."
+        speech = f"Systems online. {len(bad)} anomalies." if en else f"Sistemi online. {len(bad)} anomalie."
     return {"checks": checks, "speech": speech, "robot": bool(settings.get("voice", "robot_boot"))}
 
 
@@ -854,6 +862,12 @@ async def ws_endpoint(ws: WebSocket):
         while True:
             msg = await ws.receive_json()
             kind = msg.get("type")
+            if kind == "lang":                    # scelta della lingua all'avvio (Italiano / English)
+                lg = "en" if str(msg.get("lang")) == "en" else "it"
+                if settings.lang() != lg:
+                    await asyncio.to_thread(settings.update, {"info": {"lang": lg}})
+                log.info("Lingua scelta all'avvio: %s", "English" if lg == "en" else "Italiano")
+                continue
             if kind == "hello":
                 if live_usable():
                     ls = live_session()

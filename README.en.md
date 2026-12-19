@@ -49,7 +49,10 @@ apps, clicks, types, manages windows and tabs, reads and drafts messages and ema
    `.env.example` to **`.env`** and creates the desktop shortcut.
 3. Open **`.env`** with Notepad and paste your Gemini key (next section).
 4. Start **J.A.R.V.I.S.** from the desktop icon (or `start.bat`). The HUD opens.
-5. Say **"Ciao Jarvis"** (or click the reactor) and talk.
+5. **Pick the language**: at every start you get «ITALIANO / ENGLISH» (click, or press **I** / **E**). The intro,
+   diagnostics, HUD, greeting and Jarvis's voice follow your choice. In English mode just talk naturally: Gemini Live
+   understands you and acts (the instant shortcuts in COMANDI are Italian phrases).
+6. Say **"Ciao Jarvis"** (or click the reactor) and talk.
 
 To update after downloading a new version: overwrite the files (your `.env` and `data` folder are kept) and run
 **`Aggiorna.bat`**.

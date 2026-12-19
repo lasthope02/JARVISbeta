@@ -617,7 +617,7 @@ def click_now(target: str, posizione: str | None = None, button: str = "left", d
     score = lambda e: (3 if _norm(e["name"]).strip() == want else 2 if _norm(e["name"]).strip().startswith(want)  # noqa: E731
                        else 1 if want in _norm(e["name"]) else 0)
     best_s = max((score(e) for e in els), default=0)
-    if best_s == 0:                         # nome capito male dalla voce («Ana»): cerco il più simile
+    if best_s == 0:                         # nome capito male dalla voce («Atecuccia»): cerco il più simile
         import difflib
         def fz(e):
             nm = _norm(e["name"]).strip()
@@ -711,12 +711,17 @@ class LiveSession:
                 "Non descrivere lo schermo se nessuno te lo chiede. " + KNOWLEDGE) \
             if screen_on() else "Se ti serve vedere lo schermo usa look_at_screen."
         sysmsg = self.brain._system("ui") + (
-            "\n\nPARLI A VOCE IN TEMPO REALE. Rispondi in italiano, con frasi brevi e naturali, come in una telefonata: "
+            "\n\nPARLI A VOCE IN TEMPO REALE. Rispondi " + ("in inglese" if settings.en() else "in italiano") +
+            ", con frasi brevi e naturali, come in una telefonata: "
             "niente elenchi, niente markdown, niente emoji. Il tuo nome si pronuncia «giàrvis». Se ti interrompono, "
             "smetti e ascolta. " + eyes + " Quando usi uno strumento, prima di chiamarlo dì al massimo due parole "
             "(«Subito.», «Ci penso io.») e dopo conferma in una frase. Se un'azione è ancora in corso riceverai più tardi "
             "un messaggio [ESITO]: riferiscilo in una frase. Per stand-by, chiusura, routine, timer e comandi rapidi usa "
-            "comando_jarvis. I messaggi tra parentesi quadre vengono dal sistema, non dall'utente." + style)
+            "comando_jarvis. I messaggi tra parentesi quadre vengono dal sistema, non dall'utente." + style
+            + ("\n\nLANGUAGE — TOP PRIORITY: the user chose ENGLISH at startup. Speak ONLY natural British English, in the "
+               "voice and manner of J.A.R.V.I.S., and call the user «sir». All the instructions above are in Italian: follow "
+               "them, but always answer in English. Tool results may be in Italian: translate them when you speak."
+               if settings.en() else ""))
         gen_extra = {} if self.no_media_res else {"mediaResolution": "MEDIA_RESOLUTION_HIGH"}
         setup = {
             "model": f"models/{model}",
@@ -1381,8 +1386,9 @@ class LiveSession:
 def greet_prompt(title: str) -> str:
     style = random.choice(["ironico e sicuro di sé", "solenne da film", "complice e caloroso", "tecnico e asciutto",
                            "spiritoso alla Tony Stark", "misterioso e calmo"])
+    lang = " IN INGLESE (English)" if settings.en() else ""
     return (f"[Sistema] Sei appena stato acceso. Saluta {title} con UNA frase originale, brevissima (massimo 12 parole), "
-            f"tono {style}. Non presentarti, non elencare cose. Poi resta in ascolto.")
+            f"tono {style}{lang}. Non presentarti, non elencare cose. Poi resta in ascolto.")
 
 
 UPDATE_PROMPT = ("[Sistema] Ti sei appena aggiornato a una versione nuova e la conversazione è ripartita. Dillo all'utente in "

@@ -86,7 +86,8 @@ function pixelText(text, px, color, font = HEAD, weight = 900) {
   x.putImageData(id, 0, 0); return c;
 }
 
-FX.horrorIntro = function ({ ctx = null, title = "J.A.R.V.I.S", subtitle = "" } = {}) {
+FX.horrorIntro = function ({ ctx = null, title = "J.A.R.V.I.S", subtitle = "", lang = "it" } = {}) {
+  const EN = lang === "en";
   return new Promise(resolve => {
     const boot = document.getElementById("boot"), cv = document.getElementById("introCanvas"), c = cv.getContext("2d");
     ["introTitle", "introSub", "introChecks"].forEach(id => { const e = document.getElementById(id); if (e) e.textContent = ""; });
@@ -114,15 +115,17 @@ FX.horrorIntro = function ({ ctx = null, title = "J.A.R.V.I.S", subtitle = "" } 
     /* --------- materiale di scena */
     const HEX = "0123456789ABCDEF", GLY = "アイウエオカキクケコサシスセソタチツテトナニヌネノ01<>/\\#$%&*+=?!";
     const cols = Array.from({ length: 66 }, (_, i) => ({ x: i * 6 + 2, y: rnd(-120, 0), v: rnd(40, 130), len: 6 + (Math.random() * 14 | 0) }));
-    const WARN = ["!! INTRUSIONE RILEVATA !!", "KERNEL PANIC 0xDEADBEEF", "MEMORIA CORROTTA", "FIREWALL: VIOLATO", "ROOTKIT ATTIVO",
-                  "SEGFAULT @ 0x7FFE09A1", "CONTROLLO PERSO", "PROTOCOLLO 7 · ROSSO", "NON SEI SOLO"];
+    const WARN = EN ? ["!! INTRUSION DETECTED !!", "KERNEL PANIC 0xDEADBEEF", "MEMORY CORRUPTED", "FIREWALL: BREACHED", "ROOTKIT ACTIVE",
+                       "SEGFAULT @ 0x7FFE09A1", "CONTROL LOST", "PROTOCOL 7 · RED", "YOU ARE NOT ALONE"]
+                    : ["!! INTRUSIONE RILEVATA !!", "KERNEL PANIC 0xDEADBEEF", "MEMORIA CORROTTA", "FIREWALL: VIOLATO", "ROOTKIT ATTIVO",
+                       "SEGFAULT @ 0x7FFE09A1", "CONTROLLO PERSO", "PROTOCOLLO 7 · ROSSO", "NON SEI SOLO"];
     let warns = [], dump = [], nextWarn = T.breach, nextBit = T.breach, nextGlitch = .7;
     for (let i = 0; i < 40; i++) dump.push(hexLine());
     function hexLine() { let s = "0x" + (Math.random() * 0xFFFFFF | 0).toString(16).toUpperCase().padStart(6, "0") + " "; for (let i = 0; i < 6; i++) s += HEX[Math.random() * 16 | 0] + HEX[Math.random() * 16 | 0] + " "; return s; }
     const titleBmp = pixelText(title, 34, [255, 255, 255]);
     const titleRed = pixelText(title, 34, RED);
     const subBmp = pixelText(subtitle || "JUST A RATHER VERY INTELLIGENT SYSTEM", 8, ACC, MONO, 700);
-    const grant = pixelText("ACCESSO CONSENTITO", 9, [57, 255, 136], MONO, 700);
+    const grant = pixelText(EN ? "ACCESS GRANTED" : "ACCESSO CONSENTITO", 9, [57, 255, 136], MONO, 700);
     const CMD = "> sudo ./override --target=jarvis.core --payload=root --force";
     const PASS = "J4RV1S::R00T";
     const breachBmp = pixelText("SYSTEM BREACH", 26, RED);
@@ -206,9 +209,9 @@ FX.horrorIntro = function ({ ctx = null, title = "J.A.R.V.I.S", subtitle = "" } 
       b.fillStyle = `rgba(${G},.55)`; b.fillRect(ex, sy | 0, ew, 1); b.fillStyle = `rgba(${G},.12)`; b.fillRect(ex, (sy | 0) - 6, ew, 6);
       // etichette del bersaglio
       b.font = `6px ${MONO}`; b.textBaseline = "top"; b.fillStyle = `rgb(${G})`;
-      b.fillText("TARGET: NUCLEO.JARVIS", x0, y0 - 9);
-      b.fillText("BIOMETRIA 0x" + ((t * 977) % 65536 | 0).toString(16).toUpperCase().padStart(4, "0"), x1 - 64, y0 - 9);
-      b.fillText(tt > 1.1 ? "LOCK ■ AGGANCIATO" : "LOCK □ RICERCA…", x0, y1 + 3);
+      b.fillText(EN ? "TARGET: JARVIS.CORE" : "TARGET: NUCLEO.JARVIS", x0, y0 - 9);
+      b.fillText((EN ? "BIOMETRICS 0x" : "BIOMETRIA 0x") + ((t * 977) % 65536 | 0).toString(16).toUpperCase().padStart(4, "0"), x1 - 64, y0 - 9);
+      b.fillText(tt > 1.1 ? (EN ? "LOCK ■ ACQUIRED" : "LOCK ■ AGGANCIATO") : (EN ? "LOCK □ SEARCHING…" : "LOCK □ RICERCA…"), x0, y1 + 3);
       b.fillText(`X:${(look.x * 999 | 0)} Y:${(look.y * 999 | 0)}`, x1 - 44, y1 + 3);
       // comando digitato in alto
       const n = Math.min(CMD.length, (tt * 34) | 0);
@@ -216,7 +219,7 @@ FX.horrorIntro = function ({ ctx = null, title = "J.A.R.V.I.S", subtitle = "" } 
       // decifratura con barra
       const p = clamp(seg(t, T.eye + .4, T.implode - .15), 0, 1), cells = 24, full = Math.round(p * cells);
       const by = 20, bar = "[" + "█".repeat(full) + "░".repeat(cells - full) + "] " + String(Math.round(p * 100)).padStart(3) + "%";
-      b.font = `7px ${MONO}`; const label = "DECIFRO KERNEL ", tw = b.measureText(label + bar).width;
+      b.font = `7px ${MONO}`; const label = EN ? "DECRYPTING KERNEL " : "DECIFRO KERNEL ", tw = b.measureText(label + bar).width;
       b.fillStyle = `rgb(${A})`; b.fillText(label, 8, by); b.fillStyle = `rgb(${G})`; b.fillText(bar, 8 + b.measureText(label).width, by);
       // password che si cracca carattere per carattere
       const ok = Math.floor(seg(t, T.eye + .8, T.implode - .2) * PASS.length);

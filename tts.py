@@ -198,7 +198,9 @@ class TTS:
         path = config.AUDIO_DIR / f"{uuid.uuid4().hex}.mp3"
         try:
             import edge_tts
-            await edge_tts.Communicate(text, config.env("ROBOT_VOICE", "it-IT-DiegoNeural"), rate="+4%",
+            import settings
+            voice = config.env("ROBOT_VOICE_EN", "en-GB-RyanNeural") if settings.en() else config.env("ROBOT_VOICE", "it-IT-DiegoNeural")
+            await edge_tts.Communicate(text, voice, rate="+4%",
                                        pitch="-22Hz").save(str(path))
             return f"/audio/{path.name}"
         except Exception as e:  # noqa: BLE001

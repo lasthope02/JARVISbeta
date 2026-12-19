@@ -192,6 +192,16 @@ footer{display:flex;gap:10px;align-items:center;max-width:980px;width:100%;margi
 #introHint{position:absolute;right:4vw;bottom:5vh;font:500 clamp(10px,.7vw,13px) Orbitron;letter-spacing:.3em;color:rgba(var(--accent-rgb),.5)}
 #bootStart{position:relative;margin-top:4vh;font-size:16px;padding:18px 34px}
 #boot.running #bootStart{display:none}
+#bootStart{display:none}
+#langPick{position:relative;display:flex;flex-direction:column;align-items:center;gap:2.2vh;animation:fadein .5s both}
+#boot.running #langPick{display:none}
+#langPick .lp-title{font:800 clamp(30px,4vw,64px) Orbitron;letter-spacing:.35em;color:#fff;text-shadow:0 0 18px rgba(var(--accent-rgb),.9)}
+#langPick .lp-sub{font:500 clamp(11px,.85vw,15px) Orbitron;letter-spacing:.4em;color:rgba(var(--accent-rgb),.8)}
+#langPick .lp-row{display:flex;gap:2.4vw;margin-top:2vh}
+#langPick .lp{display:flex;flex-direction:column;align-items:center;gap:.6em;padding:22px 46px;min-width:220px;font-size:18px}
+#langPick .lp b{font:700 clamp(15px,1.2vw,22px) Orbitron;letter-spacing:.3em}
+#langPick .lp small{font:500 11px Orbitron;letter-spacing:.25em;opacity:.55}
+#langPick .lp.sel{box-shadow:0 0 26px rgba(var(--accent-rgb),.7);border-color:rgba(var(--accent-rgb),.95)}
 #boot:not(.running) #introHint{display:none}
 /* ---------- diagnostica d'avvio (prima dell'intro) ---------- */
 #post{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(980px,86vw);font:500 clamp(11px,.95vw,16px) Orbitron;
@@ -570,6 +580,14 @@ body.standby .micbig::before,body.standby .micbig::after{animation-duration:4.5s
   <div id="post"></div>
   <div id="introHint">CLIC O ESC PER SALTARE</div>
   <button class="btn" id="bootStart">▶ INIZIALIZZA J.A.R.V.I.S.</button>
+  <div id="langPick">
+    <div class="lp-title">J.A.R.V.I.S.</div>
+    <div class="lp-sub">SELEZIONA LA LINGUA · SELECT LANGUAGE</div>
+    <div class="lp-row">
+      <button class="btn lp" data-lang="it"><b>ITALIANO</b><small>premi I</small></button>
+      <button class="btn lp" data-lang="en"><b>ENGLISH</b><small>press E</small></button>
+    </div>
+  </div>
 </div>
 <div id="quitScreen"><div>SISTEMI IN STANDBY</div><small>J.A.R.V.I.S. · SESSIONE TERMINATA</small></div>
 <canvas id="bgCanvas"></canvas>
@@ -849,8 +867,8 @@ setInterval(()=>{if(!document.hidden||!speaking||!connected||!analyser)return;
 function setState(s){
   reactor.className="reactor "+s+(window.FACE&&FACE.on?" face-on":"");if(window.Motion)Motion.setState(s);if(window.HUDFX)HUDFX.state(s);if(window.FACE)FACE.state(s);
   if(connected&&s!==lastUiState){lastUiState=s;try{ws.send(JSON.stringify({type:"uistate",s}))}catch(_){}}   // per il Mini Jarvis
-  $("state").textContent={idle:"MICROFONO SPENTO",thinking:"ELABORAZIONE",speaking:"RISPOSTA",listening:"IN ASCOLTO",
-    standby:"STAND-BY · DI' «CIAO JARVIS»",offline:"DISCONNESSO"}[s]||s;
+  $("state").textContent=T({idle:"MICROFONO SPENTO",thinking:"ELABORAZIONE",speaking:"RISPOSTA",listening:"IN ASCOLTO",
+    standby:"STAND-BY · DI' «CIAO JARVIS»",offline:"DISCONNESSO"}[s]||s);
 }
 
 /* ---------------- tacche del reattore ---------------- */
@@ -859,7 +877,7 @@ function setState(s){
 
 /* ---------------- orologio ---------------- */
 function tick(){const n=new Date();$("clock").textContent=n.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
-  $("date").textContent=n.toLocaleDateString("it-IT",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}
+  $("date").textContent=n.toLocaleDateString(window.LANG==="en"?"en-GB":"it-IT",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}
 setInterval(tick,1000);tick();
 
 /* ---------------- trascrizione e registro ---------------- */
@@ -974,10 +992,11 @@ function connect(){
   const proto=location.protocol==="https:"?"wss":"ws",token=new URLSearchParams(location.search).get("token");
   ws=new WebSocket(`${proto}://${location.host}/ws${token?"?token="+encodeURIComponent(token):""}`);
   ws.onopen=()=>{if(retryN>1)logLine("✓ Ricollegato");retryN=0;connected=true;$("connDot").classList.add("on");$("connTxt").textContent="ONLINE";setState(restState());
+    if(window.__booting)sendLang();
     if(window.__booted&&!window.__greeted){window.__greeted=true;ws.send(JSON.stringify({type:"hello"}))}};
   ws.onclose=()=>{const was=connected;connected=false;thinking=false;$("connDot").classList.remove("on");
     retryN++;const wait=Math.min(5000,400*2**Math.min(retryN,4));   // riconnessione automatica: 0,8 s, 1,6 s, 3,2 s, poi ogni 5 s
-    $("connTxt").textContent=retryN>1?"RICONNESSIONE…":"OFFLINE";setState("offline");
+    $("connTxt").textContent=retryN>1?T("RICONNESSIONE…"):"OFFLINE";setState("offline");
     if(was)logLine("⚠ Connessione persa: mi ricollego da solo…");setTimeout(connect,wait)};
   ws.onmessage=e=>{const m=JSON.parse(e.data);
     switch(m.type){
@@ -1114,7 +1133,7 @@ function updateMic(){
   FX.listening=micOn;
   $("micBtn").classList.toggle("on",micOn);$("micBtn").textContent=micOn?"🎙":"🔇";
   $("micBtn").title=micOn?"Microfono attivo (clic per spegnerlo)":"Microfono spento (clic per accenderlo)";
-  $("wakeBtn").textContent=mode==="standby"?"RIATTIVA":"STAND-BY";
+  $("wakeBtn").textContent=mode==="standby"?T("RIATTIVA"):"STAND-BY";
   try{localStorage.setItem("jarvis_mic",micOn?"1":"0")}catch(_){}
   if(!speaking)setState(restState());
 }
@@ -1316,7 +1335,9 @@ async function playRobot(url,skip){
 async function postScreen(fallback,until){
   // diagnostica stile terminale hacker: poche righe chiave, testo che si "decifra", stato [ OK ] / [FAIL]
   const P=$("post");
-  const KEY={"NUCLEO NEURALE":"nucleo_neurale","SINTESI VOCALE":"sintesi_vocale","RICONOSCIMENTO VOCALE":"riconoscimento_voce",
+  const KEY=LANG==="en"?{"NUCLEO NEURALE":"neural_core","SINTESI VOCALE":"speech_synth","RICONOSCIMENTO VOCALE":"voice_recognition",
+             "VISTA":"ai_vision","LETTURA DELLO SCHERMO":"screen_reader","MEMORIA VISIVA":"visual_memory","POSTA":"gmail_link","STEAM":"steam_link"}
+           :{"NUCLEO NEURALE":"nucleo_neurale","SINTESI VOCALE":"sintesi_vocale","RICONOSCIMENTO VOCALE":"riconoscimento_voce",
              "VISTA":"vista_ia","LETTURA DELLO SCHERMO":"lettura_schermo","MEMORIA VISIVA":"memoria_visiva","POSTA":"posta_gmail","STEAM":"steam_link"};
   P.innerHTML=`<div class="term"><div class="tbar"><i></i><i></i><i></i><span>root@jarvis:~</span></div><pre class="tout"></pre></div>`;
   P.className="on";const O=P.querySelector(".tout");
@@ -1328,9 +1349,9 @@ async function postScreen(fallback,until){
       if(k<1)requestAnimationFrame(step);else{el.textContent=text;res()}})()});
   let ended=false;until.then(()=>ended=true);
   const cmd=line(`<span class="pr">root@jarvis:~#</span> <span class="c"></span><span class="cur">█</span>`);
-  await decrypt(cmd.querySelector(".c"),"./diagnostica --boot --silenzioso",420);cmd.querySelector(".cur").remove();
+  await decrypt(cmd.querySelector(".c"),LANG==="en"?"./diagnostics --boot --quiet":"./diagnostica --boot --silenzioso",420);cmd.querySelector(".cur").remove();
   let data=null;
-  try{data=await Promise.race([api("/api/selftest"),new Promise((_,j)=>setTimeout(()=>j("timeout"),8000)),until.then(()=>null)])}catch(_){}
+  try{data=await Promise.race([api("/api/selftest?lang="+LANG),new Promise((_,j)=>setTimeout(()=>j("timeout"),8000)),until.then(()=>null)])}catch(_){}
   let rows=data&&data.checks?data.checks:fallback.map(c=>{const [a]=c.label.split(" · ");return{name:a,status:c.ok?"ok":"bad"}});
   let mic="?";try{mic=(await navigator.permissions.query({name:"microphone"})).state}catch(_){}
   rows=rows.concat([{name:"RICONOSCIMENTO VOCALE",status:SR&&mic!=="denied"?"ok":"bad"}]);
@@ -1351,7 +1372,7 @@ async function postScreen(fallback,until){
     await new Promise(r=>setTimeout(r,40));
   }
   if(!ended){const f=line(`<span class="pr">&gt;</span> <span class="c"></span><span class="cur">█</span>`);f.classList.add("fin");
-    await decrypt(f.querySelector(".c"),`${okN}/${all.length} moduli online · accesso consentito`,380)}
+    await decrypt(f.querySelector(".c"),LANG==="en"?`${okN}/${all.length} modules online · access granted`:`${okN}/${all.length} moduli online · accesso consentito`,380)}
   await until;
   P.className="on off";await new Promise(r=>setTimeout(r,500));P.className="";P.innerHTML="";
 }
@@ -1364,7 +1385,7 @@ function renderMods(rows){
   pick.forEach((r,i)=>{const d=document.createElement("div");d.className="mrow "+r.status;
     const pct=r.status==="ok"?72+((r.name.length*37)%27):18;
     d.innerHTML=`<span class="mi">${String(i+1).padStart(2,"0")}</span><span class="mn"><small></small><span class="track"><span class="fill"></span></span></span><span class="mv"></span>`;
-    d.querySelector("small").textContent=r.name.charAt(0)+r.name.slice(1).toLowerCase();
+    const nm=r.name.charAt(0)+r.name.slice(1).toLowerCase();d.querySelector("small").textContent=T(nm);
     d.querySelector(".mv").textContent=(r.detail||"").toLowerCase();
     M.appendChild(d);
     setTimeout(()=>{d.classList.add("in");d.querySelector(".fill").style.transform=`scaleX(${pct/100})`},300+i*120)});
@@ -1450,7 +1471,7 @@ function liveState(m){
   }else{   // errore: Gemini Live non disponibile → voce di riserva (Groq + sintesi), riprovo Live fra 10 minuti
     liveOn=false;liveMicStop();liveStopAudio();
     if(m.fallback){liveFallback=true;clearTimeout(window.__lfT);window.__lfT=setTimeout(()=>{liveFallback=false},600000)}
-    if(m.text)addMsg("sys",m.text);logLine("⚠ Voce di riserva attiva");
+    if(m.text)addMsg("sys",m.text);logLine(LANG==="en"?"⚠ Backup voice active":"⚠ Voce di riserva attiva");
     wakeUp(true,"",true);setState(restState());if(micOn)startMic();
   }
 }
@@ -1484,7 +1505,7 @@ addEventListener("resize",()=>{clearTimeout(window.__trT);window.__trT=setTimeou
     if(c.width!==w*dpr){c.width=w*dpr;c.height=h*dpr}
     g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
     const src=speaking&&analyser?analyser:(micAnalyser&&mode==="active"?micAnalyser:null);
-    const L=speaking?"Jarvis sta parlando":src?"Microfono in ascolto":mode==="standby"?"Stand-by":"In attesa";if(L!==lbl){lbl=L;$("waveLbl").textContent=L}
+    const L=speaking?"Jarvis sta parlando":src?"Microfono in ascolto":mode==="standby"?"Stand-by":"In attesa";if(L!==lbl){lbl=L;$("waveLbl").textContent=T(L)}
     let lvl=0;
     if(src){if(fb.length!==src.frequencyBinCount)fb=new Uint8Array(src.frequencyBinCount);src.getByteFrequencyData(fb);
       for(let i=2;i<40;i++)lvl+=fb[i];lvl=Math.min(1,lvl/38/255*1.7)}
@@ -1571,19 +1592,61 @@ addEventListener("resize",()=>{clearTimeout(window.__trT);window.__trT=setTimeou
   }
 })();
 
+/* ---------------- lingua (scelta a ogni avvio) ---------------- */
+var LANG="it";try{LANG=sessionStorage.getItem("jarvisLang")||localStorage.getItem("jarvisLang")||"it"}catch(_){}
+const EN={
+  "Agente vocale":"Voice agent","Dialogo neurale":"Neural dialogue","Registro live":"Live log","Sistema":"System",
+  "Moduli":"Modules","Nucleo":"Core","Cervello":"Brain","Voce":"Voice","Strumenti":"Tools","Attivo da":"Uptime",
+  "Guarda":"Look","Meteo":"Weather","Appunti":"Clipboard","Report":"Report","ORA":"TIME","STATO":"STATUS",
+  "In attesa":"Idle","Stand-by":"Stand-by","Jarvis sta parlando":"Jarvis is speaking","Microfono in ascolto":"Listening",
+  "RIATTIVA":"WAKE UP","CLIC O ESC PER SALTARE":"CLICK OR ESC TO SKIP","MICROFONO SPENTO":"MIC OFF",
+  "ELABORAZIONE":"PROCESSING","RISPOSTA":"RESPONDING","IN ASCOLTO":"LISTENING","STAND-BY · DI' «CIAO JARVIS»":"STAND-BY · SAY «HELLO JARVIS»",
+  "DISCONNESSO":"DISCONNECTED","RICONNESSIONE…":"RECONNECTING…","Parla pure, oppure scrivi qui…":"Speak, or type here…",
+  "Lettura dello schermo":"Screen reading","Nucleo neurale":"Neural core","Sintesi vocale":"Speech synthesis","Vista":"Vision",
+  "Memoria visiva":"Visual memory","Riconoscimento vocale":"Voice recognition","DISCO":"DISK","Posta":"Mail",
+  "Steam":"Steam","Vista ai":"AI vision","Gemini live":"Gemini Live"};
+function T(it){return LANG==="en"&&EN[it]?EN[it]:it}
+function applyLang(){
+  document.documentElement.lang=LANG;
+  if(LANG!=="en")return;
+  const w=document.createTreeWalker(document.getElementById("app")||document.body,NodeFilter.SHOW_TEXT);
+  for(let n;(n=w.nextNode());){const t=n.nodeValue.trim();if(t&&EN[t])n.nodeValue=n.nodeValue.replace(t,EN[t])}
+  const ip=$("input");if(ip)ip.placeholder=T(PH);
+  const ih=$("introHint");if(ih)ih.textContent=T("CLIC O ESC PER SALTARE");
+}
+function sendLang(){try{if(connected&&ws&&ws.readyState===1)ws.send(JSON.stringify({type:"lang",lang:LANG}))}catch(_){}}
+function pickLang(){
+  return new Promise(res=>{
+    const box=$("langPick");box.style.display="";
+    const btns=[...box.querySelectorAll(".lp")];
+    btns.forEach(b=>b.classList.toggle("sel",b.dataset.lang===LANG));
+    const done=l=>{LANG=l;try{sessionStorage.setItem("jarvisLang",l);localStorage.setItem("jarvisLang",l)}catch(_){}
+      document.removeEventListener("keydown",key);box.style.display="none";res(l)};
+    const key=e=>{const k=e.key.toLowerCase();if(k==="i")done("it");else if(k==="e")done("en");else if(k==="enter")done(LANG)};
+    btns.forEach(b=>b.onclick=e=>{e.stopPropagation();done(b.dataset.lang)});
+    document.addEventListener("keydown",key);
+  });
+}
+
 /* ---------------- avvio ---------------- */
-async function boot(){
+async function boot(chosen){
   if(window.__booting)return;window.__booting=true;
+  let hotLang=false;try{hotLang=!!sessionStorage.getItem("jarvisHot")}catch(_){}
+  if(chosen==="it"||chosen==="en"){LANG=chosen;try{sessionStorage.setItem("jarvisLang",LANG);localStorage.setItem("jarvisLang",LANG)}catch(_){}
+    $("langPick").style.display="none"}
+  else if(!hotLang)await pickLang();                // a ogni avvio: prima di tutto la lingua
+  applyLang();sendLang();
   ensureAudio();
   const info=window.__info||{};
   for(let i=0;i<30&&!window.__info;i++)await new Promise(r=>setTimeout(r,100));  // aspetto i dati del server
   const I=window.__info||{};
+  const E=LANG==="en";
   const checks=[
-    {label:"NUCLEO NEURALE · "+(I.brain?String(I.model).toUpperCase():"NON COLLEGATO"),ok:!!I.brain},
-    {label:"GEMINI LIVE · "+(I.live?"VOCE IN TEMPO REALE":"RISERVA"),ok:!!I.live},
-    {label:"VISTA SCHERMO · "+(I.settings&&I.settings.info&&I.settings.info.live_screen===false?"SPENTA":"ATTIVA"),ok:true},
-    {label:"MODULI OPERATIVI · "+(I.tools||0),ok:(I.tools||0)>0},
-    {label:"COLLEGAMENTO AL SERVER · "+(connected?"STABILE":"ASSENTE"),ok:connected},
+    {label:(E?"NEURAL CORE · ":"NUCLEO NEURALE · ")+(I.brain?String(I.model).toUpperCase():(E?"OFFLINE":"NON COLLEGATO")),ok:!!I.brain},
+    {label:"GEMINI LIVE · "+(I.live?(E?"REAL-TIME VOICE":"VOCE IN TEMPO REALE"):(E?"BACKUP":"RISERVA")),ok:!!I.live},
+    {label:(E?"SCREEN VISION · ":"VISTA SCHERMO · ")+(I.settings&&I.settings.info&&I.settings.info.live_screen===false?(E?"OFF":"SPENTA"):(E?"ACTIVE":"ATTIVA")),ok:true},
+    {label:(E?"OPERATIONAL MODULES · ":"MODULI OPERATIVI · ")+(I.tools||0),ok:(I.tools||0)>0},
+    {label:(E?"SERVER LINK · ":"COLLEGAMENTO AL SERVER · ")+(connected?(E?"STABLE":"STABILE"):(E?"DOWN":"ASSENTE")),ok:connected},
   ];
   let hot=false;try{hot=!!sessionStorage.getItem("jarvisHot");sessionStorage.removeItem("jarvisHot")}catch(_){}
   window.__hot=hot;
@@ -1593,7 +1656,7 @@ async function boot(){
   // intro e diagnostica INSIEME: mentre gira l'animazione, i moduli scorrono in colonna e la voce robotica dice una frase
   let introDone;const introP=new Promise(r=>introDone=r);
   const post=hot?Promise.resolve():postScreen(checks,introP);
-  await FX.intro({ctx:audioCtx,mode:intro,checks:[],title:"J.A.R.V.I.S.",subtitle:"JUST A RATHER VERY INTELLIGENT SYSTEM"});
+  await FX.intro({ctx:audioCtx,mode:intro,checks:[],title:"J.A.R.V.I.S.",subtitle:"JUST A RATHER VERY INTELLIGENT SYSTEM",lang:LANG});
   introDone();await post;
   $("app").classList.remove("pre");$("app").classList.add("enter");window.__booted=true;
   setTimeout(drawTraces,1300);setInterval(drawTraces,5000);
@@ -1603,6 +1666,9 @@ async function boot(){
   if(micOn){if(!(I.live&&useLive()))startMic();startMicMeter()}touch();updateMic();
 }
 $("bootStart").onclick=e=>{e.stopPropagation();boot()};
+// la scelta della lingua È il pulsante d'avvio: cliccare una lingua avvia Jarvis (vale anche come gesto per l'audio)
+document.querySelectorAll("#langPick .lp").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();if(!window.__booting)boot(b.dataset.lang)}));
+document.addEventListener("keydown",e=>{if(!window.__booting&&/^[ie]$/i.test(e.key))boot(e.key.toLowerCase()==="e"?"en":"it")});
 $("input").placeholder=PH;
 setState("offline");connect();
 FX.bg.start($("bgCanvas"));FX.spectrum.start($("spec"));

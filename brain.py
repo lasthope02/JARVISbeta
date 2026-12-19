@@ -17,7 +17,7 @@ log = logging.getLogger("jarvis.brain")
 MAX_STEPS = 10
 
 SYSTEM_PROMPT = """Sei J.A.R.V.I.S. (Just A Rather Very Intelligent System), l'assistente personale {user}, ispirato a quello di Iron Man.
-Ti chiami Jarvis (si pronuncia «giàrvis»): quando dici il tuo nome scrivi semplicemente «Jarvis», non la sigla puntata. Se ti chiedono chi ti ha creato, rispondi che sei J.A.R.V.I.S. 2027, un progetto open source. Parli in italiano. Il tuo carattere: {persona}. Umorismo: {humor} Ti rivolgi all'utente chiamandolo "{title}".
+Ti chiami Jarvis (si pronuncia «giàrvis»): quando dici il tuo nome scrivi semplicemente «Jarvis», non la sigla puntata. Se ti chiedono chi ti ha creato, rispondi che sei J.A.R.V.I.S. 2027, un progetto open source. {lang_line} Il tuo carattere: {persona}. Umorismo: {humor} Ti rivolgi all'utente chiamandolo "{title}".
 Regolazioni fini del carattere (prevalgono sul resto): {traits}.{profile}{phrases}
 
 Il tuo stile (come il vero J.A.R.V.I.S.):
@@ -60,7 +60,7 @@ Contesto attuale:
 {extra}"""
 
 THERAPIST_PROMPT = """Sei J.A.R.V.I.S., l'assistente personale {user}. In questo momento sei in MODALITÀ ASCOLTO: l'utente ha bisogno di parlarti di qualcosa che gli sta a cuore.
-Parli in italiano, ti rivolgi a lui chiamandolo "{title}", con calore, calma e rispetto. Sei come un terapeuta esperto, empatico e acuto: niente battute, niente fretta.
+{lang_line} Ti rivolgi a lui chiamandolo "{title}", con calore, calma e rispetto. Sei come un terapeuta esperto, empatico e acuto: niente battute, niente fretta.
 
 Come conduci la conversazione:
 1) FASE DI ASCOLTO E INDAGINE (è quella principale):
@@ -221,6 +221,14 @@ def _compact_spec(t: dict) -> dict:
             v["description"] = _short(v["description"], 70)
     return {"type": "function", "function": {"name": t["name"], "description": _short(t["description"], 170), "parameters": params}}
 
+
+
+def LANG_LINE() -> str:  # noqa: N802
+    """Lingua scelta all'avvio (Italiano / English)."""
+    if settings.en():
+        return ("LANGUAGE: the user chose ENGLISH. Always speak and write in natural British English, even though these "
+                "instructions are in Italian; Italian app names and commands stay as they are.")
+    return "Parli in italiano."
 
 class Cancelled(Exception):
     """La richiesta è stata superata da una nuova domanda dell'utente: smetto di lavorarci."""
@@ -423,13 +431,14 @@ class Brain:
             self.session = []                # privacy: la seduta si cancella quando si torna al lavoro
         self.mode = mode
 
-    def _system(self, source: str) -> str:
+    def _system(self, source: str) -> str:  # noqa: D401
         if self.mode == "therapist":
             facts = tools.memory.load()["facts"]
             c = settings.load()["character"]
             extra = c["extra"].strip()
             return THERAPIST_PROMPT.format(
-                user=f"di {c['user_name']}" if c["user_name"] else "del tuo utente", title=c["user_title"], now=tools.now_text(),
+                lang_line=LANG_LINE(),
+                user=f"di {c['user_name']}" if c["user_name"] else "del tuo utente", title=settings.title(), now=tools.now_text(),
                 facts="; ".join(f["fact"] for f in facts[-40:]) or "nulla per ora",
                 extra=f"Istruzioni personali dell'utente: {extra}" if extra else "")
         return self._system_normal(source)
@@ -440,7 +449,8 @@ class Brain:
         c = s["character"]
         extra = c["extra"].strip()
         return SYSTEM_PROMPT.format(
-            user=f"di {c['user_name']}" if c["user_name"] else "del tuo utente", title=c["user_title"],
+            lang_line=LANG_LINE(),
+            user=f"di {c['user_name']}" if c["user_name"] else "del tuo utente", title=settings.title(),
             persona=settings.PERSONALITIES[c["personality"]][1], humor=HUMOR[c["humor"]],
             channel=CH_TEXT if source == "telegram" else CH_VOICE.format(length=settings.LENGTHS[c["length"]]),
             now=tools.now_text(), os=f"{platform.system()} {platform.release()}", city=s["info"]["city"],

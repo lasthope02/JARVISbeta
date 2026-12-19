@@ -104,7 +104,8 @@ DEFAULTS = {
                   "barge_in": True, "fast_end": True, "clap": True, "clap_sens": 1.0},
     "info": {"city": config.CITY, "briefing_times": ", ".join(config.BRIEFING_TIMES), "browser": config.env("BROWSER", "firefox"),
              "steam_account": config.env("STEAM_ACCOUNT", ""), "screen_vision": True, "proactive": True,
-             "auto_background": True, "screen_watch": True, "live_screen": True},
+             "auto_background": True, "screen_watch": True, "live_screen": True,
+             "lang": "it"},
 }
 
 
@@ -152,6 +153,8 @@ def load() -> dict:
 
 def _clean(s: dict) -> dict:
     a, c, v, li, inf = s["appearance"], s["character"], s["voice"], s["listening"], s["info"]
+    if inf.get("lang") not in ("it", "en"):
+        inf["lang"] = "it"
     if not re.fullmatch(r"#[0-9a-fA-F]{6}", str(a["accent"])):
         a["accent"] = DEFAULTS["appearance"]["accent"]
     if a["intro"] not in ("horror", "hud", "mecha", "completa", "breve", "nessuna"):
@@ -236,7 +239,22 @@ def get(section: str, key: str):
 
 
 def title() -> str:
-    return get("character", "user_title")
+    t = get("character", "user_title")
+    if lang() == "en" and t.strip().lower() in ("signore", "signora", "capo", "sir", ""):
+        return "sir"
+    return t
+
+
+def lang() -> str:
+    """Lingua scelta all'avvio: "it" oppure "en"."""
+    try:
+        return get("info", "lang") or "it"
+    except Exception:  # noqa: BLE001
+        return "it"
+
+
+def en() -> bool:
+    return lang() == "en"
 
 
 def wake_words() -> list[str]:
