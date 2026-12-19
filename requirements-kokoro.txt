@@ -1,0 +1,4 @@
+# Voce locale Kokoro (opzionale). Funziona con Python 3.10+ (anche 3.13 e 3.14),
+# senza PyTorch e senza installare espeak-ng. Il modello (~340 MB) si scarica al primo avvio.
+kokoro-onnx>=0.4
+soundfile>=0.12

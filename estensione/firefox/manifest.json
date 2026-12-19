@@ -1,0 +1,11 @@
+{
+  "manifest_version": 2,
+  "name": "Jarvis Link",
+  "version": "1.0.0",
+  "description": "Fa leggere a J.A.R.V.I.S. (sul tuo PC) i pulsanti, i link e i campi della pagina visibile, con la loro posizione esatta, così il cursore clicca nel punto giusto. Parla solo con Jarvis sul tuo computer (127.0.0.1).",
+  "browser_specific_settings": { "gecko": { "id": "jarvis-link@jarvis2027.local", "strict_min_version": "115.0" } },
+  "permissions": ["tabs"],
+  "background": { "scripts": ["background.js"], "persistent": true },
+  "content_scripts": [{ "matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_idle", "all_frames": false }],
+  "icons": { "48": "icon.png" }
+}

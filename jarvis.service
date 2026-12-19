@@ -1,0 +1,18 @@
+# Avvio automatico su Linux (es. mini PC con Ubuntu)
+# 1) Sostituisci TUO_UTENTE e il percorso
+# 2) sudo cp jarvis.service /etc/systemd/system/
+# 3) sudo systemctl enable --now jarvis
+[Unit]
+Description=J.A.R.V.I.S. assistente personale
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=TUO_UTENTE
+WorkingDirectory=/home/TUO_UTENTE/jarvis
+ExecStart=/home/TUO_UTENTE/jarvis/.venv/bin/python server.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

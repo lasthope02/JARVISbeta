@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Jarvis Link",
+  "version": "1.0.0",
+  "description": "Fa leggere a J.A.R.V.I.S. (sul tuo PC) i pulsanti, i link e i campi della pagina visibile, con la loro posizione esatta. Parla solo con Jarvis sul tuo computer (127.0.0.1).",
+  "permissions": ["tabs"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{ "matches": ["<all_urls>"], "js": ["content.js"], "run_at": "document_idle", "all_frames": false }],
+  "icons": { "48": "icon.png" }
+}
